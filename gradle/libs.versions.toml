@@ -21,8 +21,8 @@ buildconfig = { id = "com.github.gmazzo.buildconfig", version = "6.1.2" }
 [versions]
 
 kotlin = "2.5.0"
-gradle = "9.9.1"
-ktor = "3.6.1"
+gradle = "9.9.3"
+ktor = "3.6.2"
 jacoco = "0.8.13"
 
 [libraries]
@@ -47,7 +47,7 @@ hamcrest = "org.hamcrest:hamcrest:3.0"
 #noinspection UnusedVersionCatalogEntry
 ktlint-cli = "com.pinterest.ktlint:ktlint-cli:1.8.0"
 
-semver = "org.semver4j:semver4j:6.0.0"
+semver = "org.semver4j:semver4j:6.1.0"
 
 networknt-jsonschemavalidator = "com.networknt:json-schema-validator:3.0.9"
 
