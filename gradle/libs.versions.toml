@@ -22,7 +22,7 @@ buildconfig = { id = "com.github.gmazzo.buildconfig", version = "6.1.2" }
 
 kotlin = "2.5.0"
 gradle = "9.9.3"
-ktor = "3.6.2"
+ktor = "3.6.3"
 jacoco = "0.8.13"
 
 [libraries]
