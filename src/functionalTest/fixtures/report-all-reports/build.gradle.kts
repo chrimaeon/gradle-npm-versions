@@ -5,7 +5,7 @@
  */
 
 plugins {
-    id("org.jetbrains.kotlin.multiplatform") version "2.4.21"
+    id("org.jetbrains.kotlin.multiplatform") version "2.5.0"
     id("com.cmgapps.npm.versions")
 }
 
@@ -27,8 +27,8 @@ kotlin {
     sourceSets {
         named("jsMain") {
             dependencies {
-                implementation(npm("bootstrap", "5.3.3"))
-                implementation(npm("kotlin", "1.0.0"))
+                npm("bootstrap", "5.3.3")
+                npm("kotlin", "1.0.0")
             }
         }
     }

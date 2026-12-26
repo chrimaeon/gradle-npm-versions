@@ -31,7 +31,9 @@ import org.gradle.workers.WorkQueue
 import org.gradle.workers.WorkerExecutor
 import org.gradle.workers.WorkerSpec
 import org.hamcrest.MatcherAssert.assertThat
+import org.hamcrest.Matchers.containsInAnyOrder
 import org.hamcrest.Matchers.`is`
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.targets.js.npm.NpmDependency
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -58,6 +60,25 @@ class NpmVersionTaskShould {
                 .build()
 
         project.plugins.apply("org.jetbrains.kotlin.multiplatform")
+    }
+
+    @Test
+    fun `collect npm dependencies lazily from multiple source sets`() {
+        val sourceSets = project.extensions.getByType(KotlinMultiplatformExtension::class.java).sourceSets
+        val shared = sourceSets.create("sharedJsMain")
+        val main = sourceSets.create("jsMain")
+        val version = project.objects.property(String::class.java)
+        shared.dependencies { npm("shared", version) }
+        val task = project.tasks.register("npmVersions", NpmVersionTask::class.java).get()
+
+        task.sourceSetsToCheck(project.provider { setOf(shared, main) })
+        version.set("1.2.3")
+        main.dependencies { npm("main", "4.5.6") }
+
+        assertThat(
+            task.npmDependencies.get(),
+            containsInAnyOrder(NpmCoordinates("shared", "1.2.3"), NpmCoordinates("main", "4.5.6")),
+        )
     }
 
     @Test

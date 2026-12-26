@@ -43,6 +43,7 @@ import org.gradle.workers.WorkAction
 import org.gradle.workers.WorkParameters
 import org.gradle.workers.WorkQueue
 import org.gradle.workers.WorkerExecutor
+import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
 import org.jetbrains.kotlin.gradle.targets.js.npm.NpmDependency
 import org.semver4j.Semver
 import java.io.FileOutputStream
@@ -146,7 +147,21 @@ abstract class NpmVersionTask
                             }
                     }
 
-            this.npmDependencies.set(dependencies)
+            npmDependencies.addAll(dependencies)
+        }
+
+        internal fun sourceSetsToCheck(sourceSets: Provider<Set<KotlinSourceSet>>) {
+            val objects = project.objects
+            val dependencies =
+                sourceSets.flatMap { sets ->
+                    objects.listProperty(NpmCoordinates::class.java).apply {
+                        sets.forEach { sourceSet ->
+                            addAll(NpmDependencyBridge.declaredDependencies(sourceSet))
+                        }
+                    }
+                }
+
+            npmDependencies.addAll(dependencies)
         }
 
         @OptIn(ExperimentalSerializationApi::class)
@@ -154,7 +169,7 @@ abstract class NpmVersionTask
         fun action() {
             val workQueue = workerExecutor.noIsolation()
 
-            npmDependencies.get().forEach {
+            npmDependencies.get().distinct().forEach {
                 workQueue.enqueue(it)
             }
 
@@ -261,7 +276,7 @@ internal abstract class CheckNpmPackageAction : WorkAction<CheckNpmPackageAction
     }
 }
 
-internal class NpmCoordinates(
+internal data class NpmCoordinates(
     val name: String,
     val version: String,
 ) : Serializable

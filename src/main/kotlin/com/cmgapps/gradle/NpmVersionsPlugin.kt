@@ -15,6 +15,8 @@ import org.gradle.api.reporting.SingleFileReport
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
+import org.semver4j.Semver
 
 @Suppress("unused")
 class NpmVersionsPlugin : Plugin<Project> {
@@ -72,6 +74,9 @@ class NpmVersionsPlugin : Plugin<Project> {
                         val runtimeConfiguration = configurations.named(runtimeConfigurationName)
 
                         task.configurationToCheck(runtimeConfiguration)
+                        if (Semver(project.getKotlinPluginVersion()) >= Semver("2.5.0")) {
+                            task.sourceSetsToCheck(providers.provider { compilation.allKotlinSourceSets })
+                        }
                     }
                 }
             }
