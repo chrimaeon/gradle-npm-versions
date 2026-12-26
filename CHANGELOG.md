@@ -14,6 +14,16 @@
 
 ### Security
 
+## 0.8.0
+
+### Changed
+
+- remove Ktor dependency
+
+### Fixed
+
+- issue with `kotlin-coroutines` version conflict
+
 ## 0.6.0
 
 ### Changed
