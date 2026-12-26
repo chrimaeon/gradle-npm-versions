@@ -6,32 +6,27 @@
 
 package com.cmgapps.gradle
 
-import com.cmgapps.gradle.model.NpmResponse
 import com.cmgapps.gradle.model.Package
 import com.cmgapps.gradle.service.NetworkService
-import io.ktor.client.engine.HttpClientEngine
-import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.respond
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.headersOf
-import io.ktor.utils.io.ByteReadChannel
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
-import org.gradle.api.provider.MapProperty
-import org.gradle.api.provider.Property
 import org.gradle.testfixtures.ProjectBuilder
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.`is`
 import org.hamcrest.Matchers.isA
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.nio.file.Path
 
 class CheckNpmPackageActionShould {
+    @JvmField
+    @RegisterExtension
+    internal val registry = TestRegistry("my_library" to "1.0.0")
+
     @TempDir
     lateinit var outputDir: Path
 
@@ -41,47 +36,7 @@ class CheckNpmPackageActionShould {
     fun setup() {
         val project = ProjectBuilder.builder().build()
 
-        val networkServiceParams =
-            object : NetworkService.Params {
-                override val baseUrl: Property<String> =
-                    project.objects.property(String::class.java).value("https://cmgapps.com")
-                override val additionalHeaders: MapProperty<String, String> =
-                    project.objects.mapProperty(String::class.java, String::class.java)
-                override val engine: Property<HttpClientEngine> =
-                    project.objects.property(HttpClientEngine::class.java).value(
-                        MockEngine { request ->
-                            when {
-                                request.url.segments[0] == "my_library" -> {
-                                    respond(
-                                        content =
-                                            ByteReadChannel(
-                                                Json.encodeToString(
-                                                    NpmResponse(
-                                                        "my_library",
-                                                        "1.0.0",
-                                                    ),
-                                                ),
-                                            ),
-                                        status = HttpStatusCode.OK,
-                                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
-                                    )
-                                }
-
-                                else -> {
-                                    respond(
-                                        "Not Found",
-                                        HttpStatusCode.NotFound,
-                                    )
-                                }
-                            }
-                        },
-                    )
-            }
-
-        val networkService =
-            object : NetworkService() {
-                override fun getParameters() = networkServiceParams
-            }
+        val networkService = registry.networkService(project)
         action =
             object : CheckNpmPackageAction() {
                 override fun getParameters() =

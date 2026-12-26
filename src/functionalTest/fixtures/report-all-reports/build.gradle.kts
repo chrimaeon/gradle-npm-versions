@@ -10,7 +10,7 @@ plugins {
 }
 
 npmVersions {
-    npmRegistryUrl.set("http://localhost:8080")
+    npmRegistryUrl.set(providers.gradleProperty("testRegistryUrl"))
     reports {
         plainText.enabled.set(true)
         json.enabled.set(true)

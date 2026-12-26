@@ -24,5 +24,5 @@ kotlin {
 }
 
 npmVersions {
-    npmRegistryUrl.set("http://localhost:8080")
+    npmRegistryUrl.set(providers.gradleProperty("testRegistryUrl"))
 }

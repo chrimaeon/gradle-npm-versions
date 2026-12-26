@@ -19,6 +19,7 @@ import java.util.Properties
 
 plugins {
     `java-gradle-plugin`
+    `java-test-fixtures`
     `maven-publish`
     idea
     alias(libs.plugins.kotlin.jvm)
@@ -29,6 +30,12 @@ plugins {
     alias(libs.plugins.kotlinx.kover)
     id("cmgapps.gradle.test")
     alias(libs.plugins.buildconfig)
+}
+
+// TestKit builds recompile the included plugin with different Gradle versions.
+// Keep their class files separate from the ones instrumented by Kover.
+if (gradle.parent != null) {
+    layout.buildDirectory.set(layout.projectDirectory.dir("build/included"))
 }
 
 val pomProperties =
@@ -59,7 +66,7 @@ testing {
         val functionalTestSuite =
             register<JvmTestSuite>("functionalTest") {
                 dependencies {
-                    implementation(project())
+                    implementation(testFixtures(project()))
                     implementation(platform(libs.junit.bom))
                     implementation(libs.junit.jupiter) {
                         exclude(group = "org.hamcrest")
@@ -68,14 +75,11 @@ testing {
                     implementation(gradleTestKit())
                     implementation(libs.networknt.jsonschemavalidator)
                     implementation(libs.java.diff.utils)
-                    implementation(libs.ktor.server.cio)
-                    implementation(libs.ktor.server.content.negotiation)
-                    implementation(libs.ktor.serialization.json)
                 }
 
                 targets.configureEach {
                     testTask.configure {
-                        jvmArgs("-Xmx2g", "-Xms512m")
+                        jvmArgs("-Xmx2g", "-Xms512m", "-XX:ReservedCodeCacheSize=512m")
                         shouldRunAfter(test)
                     }
                 }
@@ -139,6 +143,12 @@ kotlin {
     abiValidation()
 }
 
+// Keep the test registry out of the published plugin.
+components.named<AdhocComponentWithVariants>("java") {
+    withVariantsFromConfiguration(configurations.testFixturesApiElements.get()) { skip() }
+    withVariantsFromConfiguration(configurations.testFixturesRuntimeElements.get()) { skip() }
+}
+
 publishing {
     publications {
         register<MavenPublication>("pluginMaven") {
@@ -158,6 +168,7 @@ kover {
     currentProject {
         sources {
             excludedSourceSets.add(sourceSets["functionalTest"].name)
+            excludedSourceSets.add(sourceSets["testFixtures"].name)
         }
     }
 
@@ -266,9 +277,11 @@ tasks {
 
 dependencies {
     compileOnly(libs.kotlin.gradle)
-    implementation(libs.bundles.ktor.client)
     implementation(libs.kotlin.serialization)
     implementation(libs.semver)
+
+    testFixturesApi(platform(libs.junit.bom))
+    testFixturesApi("org.junit.jupiter:junit-jupiter-api")
 
     testImplementation(gradleApi())
     testImplementation(platform(libs.junit.bom))
@@ -278,7 +291,5 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation(libs.hamcrest)
     testImplementation(libs.kotlin.gradle)
-    testImplementation(libs.ktor.client.mock)
-    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.networknt.jsonschemavalidator)
 }

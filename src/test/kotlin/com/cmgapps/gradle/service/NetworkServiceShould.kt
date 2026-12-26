@@ -6,76 +6,39 @@
 
 package com.cmgapps.gradle.service
 
-import io.ktor.client.engine.HttpClientEngine
-import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.respondOk
-import io.ktor.client.statement.request
-import io.ktor.http.HttpHeaders
-import kotlinx.coroutines.test.runTest
-import org.gradle.api.provider.MapProperty
-import org.gradle.api.provider.Property
+import com.cmgapps.gradle.TestRegistry
+import com.cmgapps.gradle.model.NpmResponse
+import com.cmgapps.gradle.networkService
+import org.gradle.api.GradleException
 import org.gradle.testfixtures.ProjectBuilder
 import org.hamcrest.MatcherAssert.assertThat
-import org.hamcrest.Matchers.contains
+import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.`is`
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.extension.RegisterExtension
 
 class NetworkServiceShould {
-    private lateinit var networkServiceParams: NetworkService.Params
-    private lateinit var networkService: NetworkService
+    @JvmField
+    @RegisterExtension
+    internal val registry = TestRegistry("@scope/pkg" to "1.0.0")
 
-    private lateinit var baseUrlProperty: Property<String>
+    @Test
+    fun `preserve registry path and headers for scoped packages`() {
+        val service = registry.networkService(ProjectBuilder.builder().build())
 
-    @BeforeEach
-    fun setup() {
-        val project = ProjectBuilder.builder().build()
-        baseUrlProperty = project.objects.property(String::class.java).convention("https://localhost")
-        networkServiceParams =
-            object : NetworkService.Params {
-                override val baseUrl: Property<String>
-                    get() = baseUrlProperty
-                override val additionalHeaders: MapProperty<String, String>
-                    get() = project.objects.mapProperty(String::class.java, String::class.java)
-                override val engine: Property<HttpClientEngine>
-                    get() =
-                        project.objects.property(HttpClientEngine::class.java).convention(
-                            MockEngine {
-                                respondOk()
-                            },
-                        )
-            }
-        networkService =
-            object : NetworkService() {
-                override fun getParameters(): Params = networkServiceParams
-            }
+        val response = service.getLatestVersion("@scope/pkg")
+
+        assertThat(response, `is`(NpmResponse("@scope/pkg", "1.0.0")))
+        assertThat(registry.path, `is`("/registry/@scope%2Fpkg/latest"))
+        assertThat(registry.accept, `is`("application/json"))
     }
 
     @Test
-    fun `set base url`() =
-        runTest {
-            baseUrlProperty.set("https://cmgapps.com")
+    fun `report package name and status for failed lookups`() {
+        val service = registry.networkService(ProjectBuilder.builder().build())
 
-            val response = networkService.get("")
-
-            assertThat(response.request.url.host, `is`("cmgapps.com"))
-        }
-
-    @Test
-    fun `add path parameters`() =
-        runTest {
-            val response = networkService.get("path1", "path2")
-
-            assertThat(response.request.url.segments, contains("path1", "path2"))
-        }
-
-    @Test
-    fun `add additional headers`() =
-        runTest {
-            networkServiceParams.additionalHeaders.put(HttpHeaders.Accept, "application/json")
-
-            val response = networkService.get("")
-
-            assertThat(response.request.headers[HttpHeaders.Accept], `is`("application/json"))
-        }
+        val failure = assertThrows<GradleException> { service.getLatestVersion("missing") }
+        assertThat(failure.message, containsString("'missing' failed with HTTP 404"))
+    }
 }

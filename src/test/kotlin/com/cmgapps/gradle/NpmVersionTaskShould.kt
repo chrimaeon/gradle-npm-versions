@@ -6,21 +6,11 @@
 
 package com.cmgapps.gradle
 
-import com.cmgapps.gradle.model.NpmResponse
 import com.cmgapps.gradle.reporter.asString
 import com.cmgapps.gradle.service.NetworkService
-import io.ktor.client.engine.HttpClientEngine
-import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.respond
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.headersOf
-import io.ktor.utils.io.ByteReadChannel
-import kotlinx.serialization.json.Json
 import org.gradle.api.Action
 import org.gradle.api.Project
 import org.gradle.api.file.DirectoryProperty
-import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.testfixtures.ProjectBuilder
 import org.gradle.workers.ClassLoaderWorkerSpec
@@ -37,6 +27,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.targets.js.npm.NpmDependency
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
@@ -46,6 +37,10 @@ private const val TEST_DEP_NAME = "npm-dependency"
 private const val TEST_DEP_VERSION = "1.0.0"
 
 class NpmVersionTaskShould {
+    @JvmField
+    @RegisterExtension
+    internal val registry = TestRegistry(TEST_DEP_NAME to TEST_DEP_VERSION)
+
     @TempDir
     lateinit var testProjectDir: Path
 
@@ -89,7 +84,7 @@ class NpmVersionTaskShould {
                 .register(
                     "npmVersions",
                     NpmVersionTask::class.java,
-                    TestWorkExecutor(project),
+                    TestWorkExecutor(project, registry.networkService(project)),
                     project.objects,
                 ).get()
 
@@ -138,7 +133,7 @@ class NpmVersionTaskShould {
                 .register(
                     "npmVersions",
                     NpmVersionTask::class.java,
-                    TestWorkExecutor(project),
+                    TestWorkExecutor(project, registry.networkService(project)),
                     project.objects,
                 ).get()
 
@@ -191,7 +186,7 @@ class NpmVersionTaskShould {
                 .register(
                     "npmVersions",
                     NpmVersionTask::class.java,
-                    TestWorkExecutor(project),
+                    TestWorkExecutor(project, registry.networkService(project)),
                     project.objects,
                 ).get()
 
@@ -247,7 +242,7 @@ class NpmVersionTaskShould {
                 .register(
                     "npmVersions",
                     NpmVersionTask::class.java,
-                    TestWorkExecutor(project),
+                    TestWorkExecutor(project, registry.networkService(project)),
                     project.objects,
                 ).get()
 
@@ -338,7 +333,7 @@ class NpmVersionTaskShould {
                 .register(
                     "npmVersions",
                     NpmVersionTask::class.java,
-                    TestWorkExecutor(project),
+                    TestWorkExecutor(project, registry.networkService(project)),
                     project.objects,
                 ).get()
 
@@ -397,7 +392,7 @@ class NpmVersionTaskShould {
                 .register(
                     "npmVersions",
                     NpmVersionTask::class.java,
-                    TestWorkExecutor(project),
+                    TestWorkExecutor(project, registry.networkService(project)),
                     project.objects,
                 ).get()
 
@@ -448,6 +443,7 @@ class NpmVersionTaskShould {
 
 private class TestWorkExecutor(
     project: Project,
+    networkService: NetworkService,
 ) : WorkerExecutor {
     val workQueue =
         object : WorkQueue {
@@ -463,7 +459,7 @@ private class TestWorkExecutor(
                     "UNCHECKED_CAST",
                 )
                 parameterAction?.execute(action.parameters as T)
-                action.parameters.networkService.set(TestNetworkService(project))
+                action.parameters.networkService.set(networkService)
 
                 action.execute()
             }
@@ -509,50 +505,7 @@ private class TestCheckNpmPackageAction(
                 project.objects.directoryProperty()
 
             override val networkService: Property<NetworkService> =
-                project.objects.property(NetworkService::class.java).value(TestNetworkService(project))
-        }
-
-    override fun getParameters(): Params = params
-}
-
-private class TestNetworkService(
-    project: Project,
-) : NetworkService() {
-    val params =
-        object : Params {
-            override val baseUrl: Property<String> =
-                project.objects.property(String::class.java).value("https://cmgapps.com")
-            override val additionalHeaders: MapProperty<String, String> =
-                project.objects.mapProperty(String::class.java, String::class.java)
-            override val engine: Property<HttpClientEngine> =
-                project.objects.property(HttpClientEngine::class.java).value(
-                    MockEngine { request ->
-                        when {
-                            request.url.segments[0] == TEST_DEP_NAME -> {
-                                respond(
-                                    content =
-                                        ByteReadChannel(
-                                            Json.encodeToString(
-                                                NpmResponse(
-                                                    TEST_DEP_NAME,
-                                                    TEST_DEP_VERSION,
-                                                ),
-                                            ),
-                                        ),
-                                    status = HttpStatusCode.OK,
-                                    headers = headersOf(HttpHeaders.ContentType, "application/json"),
-                                )
-                            }
-
-                            else -> {
-                                respond(
-                                    "Not Found",
-                                    HttpStatusCode.NotFound,
-                                )
-                            }
-                        }
-                    },
-                )
+                project.objects.property(NetworkService::class.java)
         }
 
     override fun getParameters(): Params = params

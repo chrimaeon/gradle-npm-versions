@@ -27,6 +27,7 @@ val fixturesDir = File("src/functionalTest/fixtures")
 
 fun createBuildRunner(
     fixtureDir: File,
+    registryUrl: String,
     vararg args: String = arrayOf("clean", "npmVersions"),
 ): GradleRunner =
     GradleRunner
@@ -34,6 +35,7 @@ fun createBuildRunner(
         .withDebug(true)
         .withArguments(
             *args,
+            "-PtestRegistryUrl=$registryUrl",
             "--info",
             "--stacktrace",
             "--continue",

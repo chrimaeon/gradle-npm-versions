@@ -7,7 +7,6 @@
 package com.cmgapps.gradle
 
 import com.cmgapps.gradle.service.NetworkService
-import io.ktor.http.HttpHeaders
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.plugins.ExtensionAware
@@ -36,7 +35,7 @@ class NpmVersionsPlugin : Plugin<Project> {
                 val serviceProvider =
                     gradle.sharedServices.registerIfAbsent("npmNetworkService", NetworkService::class.java) {
                         it.parameters.baseUrl.set(npmVersionsExtension.npmRegistryUrl)
-                        it.parameters.additionalHeaders.put(HttpHeaders.Accept, "application/vnd.npm.install-v1+json")
+                        it.parameters.additionalHeaders.put("Accept", "application/vnd.npm.install-v1+json, application/json")
                     }
 
                 val taskProvider =

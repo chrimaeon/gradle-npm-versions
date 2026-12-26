@@ -6,7 +6,6 @@
 
 package com.cmgapps.gradle
 
-import com.cmgapps.gradle.model.NpmResponse
 import com.cmgapps.gradle.model.Package
 import com.cmgapps.gradle.reporter.HtmlReport
 import com.cmgapps.gradle.reporter.JsonReport
@@ -14,10 +13,8 @@ import com.cmgapps.gradle.reporter.PackageSingleFileReport
 import com.cmgapps.gradle.reporter.TextReport
 import com.cmgapps.gradle.reporter.XmlReport
 import com.cmgapps.gradle.service.NetworkService
+import com.cmgapps.gradle.service.encodePackageName
 import groovy.lang.Closure
-import io.ktor.client.call.body
-import io.ktor.http.encodeURLPathPart
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
@@ -123,7 +120,7 @@ abstract class NpmVersionTask
     @Inject
     constructor(
         private val workerExecutor: WorkerExecutor,
-        objects: ObjectFactory,
+        private val objects: ObjectFactory,
     ) : DefaultTask(),
         Reporting<PackageReportContainer> {
         @get:Input
@@ -151,7 +148,6 @@ abstract class NpmVersionTask
         }
 
         internal fun sourceSetsToCheck(sourceSets: Provider<Set<KotlinSourceSet>>) {
-            val objects = project.objects
             val dependencies =
                 sourceSets.flatMap { sets ->
                     objects.listProperty(NpmCoordinates::class.java).apply {
@@ -243,13 +239,10 @@ internal abstract class CheckNpmPackageAction : WorkAction<CheckNpmPackageAction
     override fun execute() {
         val outputDirectory = parameters.outputDirectory
         val dependencyName = parameters.dependencyName.get()
-        val response =
-            runBlocking {
-                getLatestVersion(dependencyName)
-            }
+        val response = parameters.networkService.get().getLatestVersion(dependencyName)
 
         FileOutputStream(
-            outputDirectory.asFile.get().resolve(dependencyName.encodeURLPathPart() + ".json"),
+            outputDirectory.asFile.get().resolve(encodePackageName(dependencyName) + ".json"),
         ).use {
             Json.encodeToStream(
                 Package(
@@ -261,12 +254,6 @@ internal abstract class CheckNpmPackageAction : WorkAction<CheckNpmPackageAction
             )
         }
     }
-
-    private suspend fun getLatestVersion(packageName: String): NpmResponse =
-        parameters.networkService
-            .get()
-            .get(packageName, "latest")
-            .body()
 
     interface Params : WorkParameters {
         val dependencyName: Property<String>
