@@ -97,7 +97,7 @@ gradlePlugin {
             implementationClass = "com.cmgapps.gradle.NpmVersionsPlugin"
             displayName = pomName
             description = pomDescription
-            tags.set(listOf("multiplatform", "Kotlin/JS", "NPM", "versioning"))
+            tags.set(listOf("multiplatform", "KMP", "NPM", "versioning", "Kotlin-JS", "Javascript"))
 
             compatibility {
                 features {
