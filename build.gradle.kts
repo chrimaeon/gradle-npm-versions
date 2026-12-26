@@ -207,6 +207,10 @@ tasks {
         gradleVersion = libs.versions.gradle.get()
     }
 
+    javadoc {
+        exclude("**/NpmDependencyBridge.java")
+    }
+
     jar {
         manifest {
             attributes(
